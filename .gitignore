@@ -6,12 +6,16 @@ logs
 *.log
 npm-debug.log*
 yarn-debug.log*
+<<<<<<< HEAD
 yarn-error.log*
+=======
+>>>>>>> e2c2283 (frontend)
 pnpm-debug.log*
 
 # Environment variables
 .env
 .env.local
+<<<<<<< HEAD
 .env.development.local
 .env.test.local
 .env.production.local
@@ -21,11 +25,22 @@ dist/
 build/
 .next/
 out/
+=======
+.env.development
+.env.production
+
+# Build output (Vite)
+dist/
+>>>>>>> e2c2283 (frontend)
 
 # Coverage
 coverage/
 
 # Cache
+<<<<<<< HEAD
+=======
+.vite/
+>>>>>>> e2c2283 (frontend)
 .cache/
 .eslintcache
 .npm
@@ -40,7 +55,11 @@ Thumbs.db
 .idea/
 *.swp
 
+<<<<<<< HEAD
 # Optional: lock files (remove if you want to commit them)
+=======
+# Lock files (commit ONE if using it)
+>>>>>>> e2c2283 (frontend)
 # package-lock.json
 # yarn.lock
 # pnpm-lock.yaml
