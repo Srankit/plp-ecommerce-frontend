@@ -3,6 +3,34 @@
 ecommerce-plp is a frontend implementation of a typical Product Listing Page (PLP) found in modern e-commerce applications
 =======
 # React + Vite
+Product API URLs
+
+Get all products
+
+GET http://localhost:3000/api/products
+
+
+Create a new product
+
+POST http://localhost:3000/api/products
+
+
+Get product by ID
+
+GET http://localhost:3000/api/products/:id
+
+
+Update product by ID
+
+PUT http://localhost:3000/api/products/:id
+
+
+Delete product by ID
+
+DELETE http://localhost:3000/api/products/:id
+
+
+If you want, I can also add example URLs with sample IDs so it’s ready to paste in your README.md. Do you want me to do that?
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
