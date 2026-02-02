@@ -1,32 +1,40 @@
 import { useEffect, useState } from "react";
-import { PencilIcon, TrashIcon } from "@heroicons/react/24/outline";
-import { deleteProduct, updateProduct } from "../api/products.api";
-const ProductListing = ({}) => {
-  const [product, setProducts] = useState([]);
+import { PencilIcon, TrashIcon, PlusIcon } from "@heroicons/react/24/outline";
+import {
+  deleteProduct,
+  updateProduct,
+  createProduct,
+  getProducts,
+} from "../api/products.api";
+
+const emptyProduct = {
+  productId: "",
+  title: "",
+  price: "",
+  description: "",
+  category: "",
+  rating: "",
+  image: "",
+};
+
+const ProductListing = () => {
+  const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
 
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isEditMode, setIsEditMode] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
-  const [productData, setProductData] = useState({
-    title: "",
-    price: 0,
-    description: "",
-    category: "",
-    rating: 0,
-  });
 
+  // 🔥 DELETE CONFIRM STATE
+  const [deleteId, setDeleteId] = useState(null);
+
+  /* ---------------- FETCH ---------------- */
   const fetchProducts = async () => {
     try {
-      const response = await fetch("http://localhost:3000/api/products");
-
-      if (!response.ok) {
-        throw new Error("Failed to fetch products");
-      }
-
-      const data = await response.json();
+      const data = await getProducts();
       setProducts(data.products || []);
-    } catch (error) {
-      console.error("Error fetching products:", error);
+    } catch (err) {
+      console.error(err);
     } finally {
       setLoading(false);
     }
@@ -34,131 +42,160 @@ const ProductListing = ({}) => {
 
   useEffect(() => {
     fetchProducts();
-  });
+  }, []);
 
-  const handleEdit = (product) => {
-    setSelectedProduct(product);
+  /* ---------------- ADD ---------------- */
+  const handleAddOpen = () => {
+    setSelectedProduct(emptyProduct);
+    setIsEditMode(false);
     setIsModalOpen(true);
   };
-  const handleUpdate = async (e) => {
+
+  const handleAddProduct = async (e) => {
     e.preventDefault();
 
+    const payload = {
+      productId: Number(selectedProduct.productId),
+      title: selectedProduct.title.trim(),
+      description: selectedProduct.description.trim(),
+      category: selectedProduct.category.trim(),
+      image: selectedProduct.image.trim(),
+      price: Number(selectedProduct.price),
+      rating: Number(selectedProduct.rating),
+    };
+
     try {
-      const res = await updateProduct(selectedProduct._id, {
-        ...selectedProduct,
-      });
-
-      const updated = res.data.updatedProduct;
-
-      setProducts((prev) =>
-        prev.map((p) => (p._id === updated._id ? updated : p)),
-      );
-
+      const data = await createProduct(payload);
+      setProducts((prev) => [data.product, ...prev]);
       setIsModalOpen(false);
       setSelectedProduct(null);
-    } catch (error) {
-      console.error(error);
+    } catch (err) {
+      console.error("CREATE ERROR 👉", err.response?.data);
     }
   };
 
-  const onDelete = async (id) => {
+  const handleEdit = (product) => {
+    setSelectedProduct(product);
+    setIsEditMode(true);
+    setIsModalOpen(true);
+  };
+
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+
+    const payload = {
+      productId: Number(selectedProduct.productId),
+      title: selectedProduct.title,
+      description: selectedProduct.description,
+      category: selectedProduct.category,
+      image: selectedProduct.image,
+      price: Number(selectedProduct.price),
+      rating: Number(selectedProduct.rating),
+    };
+
     try {
-      await deleteProduct(id);
-      setProducts((prev) => prev.filter((p) => p._id !== id));
+      const data = await updateProduct(selectedProduct._id, payload);
+      setProducts((prev) =>
+        prev.map((p) =>
+          p._id === data.updatedProduct._id ? data.updatedProduct : p,
+        ),
+      );
+      setIsModalOpen(false);
+      setSelectedProduct(null);
     } catch (err) {
-      console.error(err.response?.data || err.message);
+      console.error("UPDATE ERROR 👉", err.response?.data);
+    }
+  };
+
+  const confirmDelete = async () => {
+    try {
+      await deleteProduct(deleteId);
+      setProducts((prev) => prev.filter((p) => p._id !== deleteId));
+      setDeleteId(null);
+    } catch (err) {
+      console.error(err);
     }
   };
 
   if (loading) {
-    return (
-      <p className="text-center text-gray-500 mt-10">Loading products...</p>
-    );
+    return <p className="text-center mt-10">Loading products...</p>;
   }
 
   return (
     <>
-      {/* TABLE */}
-      <div className="p-6">
-        <div className="overflow-x-auto rounded-lg shadow-lg border border-gray-200">
-          <table className="min-w-full bg-white text-sm">
-            <thead className="bg-gray-100 text-gray-700 uppercase text-xs">
-              <tr>
-                <th className="px-4 py-3 text-left">Image</th>
-                <th className="px-4 py-3 text-left">Title</th>
-                <th className="px-4 py-3 text-left">Price</th>
-                <th className="px-4 py-3 text-left">Rating</th>
-                <th className="px-4 py-3 text-left">Description</th>
-                <th className="px-4 py-3 text-center">Actions</th>
+      <div className="p-6 flex justify-end">
+        <button
+          onClick={handleAddOpen}
+          className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded"
+        >
+          <PlusIcon className="h-5 w-5" />
+          Add Product
+        </button>
+      </div>
+
+      <div className="p-6 overflow-x-auto">
+        <table className="min-w-full bg-white border">
+          <thead className="bg-gray-100">
+            <tr>
+              <th>Image</th>
+              <th>Title</th>
+              <th>Price</th>
+              <th>Rating</th>
+              <th>Description</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {products.map((p) => (
+              <tr key={p._id} className="border-t">
+                <td>
+                  <img src={p.image} alt={p.title} className="h-12" />
+                </td>
+                <td>{p.title}</td>
+                <td>₹{p.price}</td>
+                <td>⭐ {p.rating}</td>
+                <td>{p.description}</td>
+                <td className="flex gap-2">
+                  <button onClick={() => handleEdit(p)}>
+                    <PencilIcon className="h-4 w-4" />
+                  </button>
+                  <button onClick={() => setDeleteId(p._id)}>
+                    <TrashIcon className="h-4 w-4 text-red-600" />
+                  </button>
+                </td>
               </tr>
-            </thead>
-
-            <tbody>
-              {product.map((p, index) => (
-                <tr
-                  key={p._id}
-                  className={`border-t ${
-                    index % 2 === 0 ? "bg-white" : "bg-gray-50"
-                  } hover:bg-blue-50 transition`}
-                >
-                  <td className="px-4 py-3">
-                    <img
-                      src={p.image}
-                      alt={p.title}
-                      className="h-12 w-12 object-contain rounded"
-                    />
-                  </td>
-
-                  <td className="px-4 py-3 font-medium text-gray-800">
-                    {p.title}
-                  </td>
-
-                  <td className="px-4 py-3 font-semibold text-green-600">
-                    ₹{p.price}
-                  </td>
-
-                  <td className="px-4 py-3 text-yellow-500">⭐ {p.rating}</td>
-
-                  <td className="px-4 py-3 text-gray-600 line-clamp-2 max-w-xs">
-                    {p.description}
-                  </td>
-
-                  <td className="px-4 py-3 flex justify-center gap-3">
-                    <button
-                      onClick={() => handleEdit(p)}
-                      className="flex items-center gap-1 px-3 py-1 text-blue-600 border border-blue-600 rounded-md hover:bg-blue-600 hover:text-white transition"
-                    >
-                      <PencilIcon className="h-4 w-4" />
-                      Edit
-                    </button>
-
-                    <button
-                      onClick={() => onDelete(p._id)}
-                      className="flex items-center gap-1 px-3 py-1 text-red-600 border border-red-600 rounded-md hover:bg-red-600 hover:text-white transition"
-                    >
-                      <TrashIcon className="h-4 w-4" />
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-
-          {product.length === 0 && (
-            <p className="text-center text-gray-500 py-6">No products found</p>
-          )}
-        </div>
+            ))}
+          </tbody>
+        </table>
       </div>
 
       {isModalOpen && selectedProduct && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 w-full max-w-lg shadow-lg">
-            <h2 className="text-lg font-semibold mb-4">Edit Product</h2>
+        <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center">
+          <div className="bg-white p-6 rounded w-full max-w-lg">
+            <h2 className="text-lg mb-4">
+              {isEditMode ? "Edit Product" : "Add Product"}
+            </h2>
 
-            <form onSubmit={handleUpdate} className="space-y-4">
+            <form
+              onSubmit={isEditMode ? handleUpdate : handleAddProduct}
+              className="space-y-3"
+            >
               <input
-                type="text"
+                type="number"
+                placeholder="Product ID"
+                value={selectedProduct.productId}
+                onChange={(e) =>
+                  setSelectedProduct({
+                    ...selectedProduct,
+                    productId: e.target.value,
+                  })
+                }
+                required
+              />
+
+              <input
+                placeholder="Title"
                 value={selectedProduct.title}
                 onChange={(e) =>
                   setSelectedProduct({
@@ -166,14 +203,12 @@ const ProductListing = ({}) => {
                     title: e.target.value,
                   })
                 }
-                className="w-full border px-3 py-2 rounded"
-                placeholder="Title"
                 required
               />
 
-              {/* Price */}
               <input
                 type="number"
+                placeholder="Price"
                 value={selectedProduct.price}
                 onChange={(e) =>
                   setSelectedProduct({
@@ -181,13 +216,11 @@ const ProductListing = ({}) => {
                     price: e.target.value,
                   })
                 }
-                className="w-full border px-3 py-2 rounded"
-                placeholder="Price"
                 required
               />
 
               <input
-                type="text"
+                placeholder="Category"
                 value={selectedProduct.category}
                 onChange={(e) =>
                   setSelectedProduct({
@@ -195,8 +228,6 @@ const ProductListing = ({}) => {
                     category: e.target.value,
                   })
                 }
-                className="w-full border px-3 py-2 rounded"
-                placeholder="Category"
                 required
               />
 
@@ -205,6 +236,7 @@ const ProductListing = ({}) => {
                 step="0.1"
                 min="0"
                 max="5"
+                placeholder="Rating"
                 value={selectedProduct.rating}
                 onChange={(e) =>
                   setSelectedProduct({
@@ -212,12 +244,23 @@ const ProductListing = ({}) => {
                     rating: e.target.value,
                   })
                 }
-                className="w-full border px-3 py-2 rounded"
-                placeholder="Rating (0 - 5)"
+                required
+              />
+
+              <input
+                placeholder="Image URL"
+                value={selectedProduct.image}
+                onChange={(e) =>
+                  setSelectedProduct({
+                    ...selectedProduct,
+                    image: e.target.value,
+                  })
+                }
                 required
               />
 
               <textarea
+                placeholder="Description"
                 value={selectedProduct.description}
                 onChange={(e) =>
                   setSelectedProduct({
@@ -225,29 +268,42 @@ const ProductListing = ({}) => {
                     description: e.target.value,
                   })
                 }
-                className="w-full border px-3 py-2 rounded"
-                placeholder="Description"
-                rows={3}
                 required
               />
 
-              <div className="flex justify-end gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 border rounded text-gray-600"
-                >
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setIsModalOpen(false)}>
                   Cancel
                 </button>
-
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-                >
-                  Update
+                <button className="bg-blue-600 text-white px-4 py-1">
+                  {isEditMode ? "Update" : "Create"}
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {deleteId && (
+        <div className="fixed inset-0 bg-black bg-opacity-40 flex justify-center items-center">
+          <div className="bg-white p-6 rounded w-80 text-center">
+            <h3 className="text-lg font-semibold mb-4">Delete this product?</h3>
+            <p className="text-gray-600 mb-6">This action cannot be undone.</p>
+
+            <div className="flex justify-center gap-4">
+              <button
+                onClick={() => setDeleteId(null)}
+                className="px-4 py-1 border rounded"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={confirmDelete}
+                className="px-4 py-1 bg-red-600 text-white rounded"
+              >
+                Delete
+              </button>
+            </div>
           </div>
         </div>
       )}
